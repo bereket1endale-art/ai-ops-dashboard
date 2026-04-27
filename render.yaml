@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: ai-ops-dashboard
+    runtime: python
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn app:app
+    envVars:
+      - key: SECRET_KEY
+        generateValue: true
+      - key: GEMINI_API_KEY
+        sync: false        # you set this manually in Render dashboard
+    plan: free

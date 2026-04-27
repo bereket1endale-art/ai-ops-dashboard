@@ -1,0 +1,8 @@
+venv/
+__pycache__/
+*.pyc
+instance/
+.env
+*.db
+static/charts/
+.DS_Store

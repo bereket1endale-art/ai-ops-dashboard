@@ -1,0 +1,224 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — AI Ops{% endblock %}
+
+{% block content %}
+
+<!-- Stats bar -->
+<div class="grid grid-cols-3 gap-4 mb-8">
+  <div class="glass rounded-xl p-4 text-center">
+    <p class="text-slate-400 text-xs uppercase tracking-widest mb-1">Sessions</p>
+    <p class="text-3xl font-bold text-white">{{ total_sessions }}</p>
+  </div>
+  <div class="glass rounded-xl p-4 text-center">
+    <p class="text-slate-400 text-xs uppercase tracking-widest mb-1">Avg Score</p>
+    <p class="text-3xl font-bold text-white">{{ avg_score if avg_score else '—' }}</p>
+  </div>
+  <div class="glass rounded-xl p-4 text-center">
+    <p class="text-slate-400 text-xs uppercase tracking-widest mb-1">Today</p>
+    <p class="text-3xl font-bold {% if score is not none %}{% if score >= 70 %}text-green-400{% elif score >= 40 %}text-yellow-400{% else %}text-red-400{% endif %}{% else %}text-white{% endif %}">
+      {{ score if score is not none else '—' }}
+    </p>
+  </div>
+</div>
+
+<div class="grid lg:grid-cols-2 gap-6">
+
+  <!-- ── Input form ── -->
+  <div class="glass rounded-2xl p-6">
+    <h2 class="text-lg font-semibold text-white mb-4">📝 Today's Session</h2>
+    <form method="POST" class="space-y-4">
+      <div>
+        <label class="block text-xs text-slate-400 uppercase tracking-widest mb-1">
+          Tasks <span class="text-slate-600">(one per line)</span>
+        </label>
+        <textarea name="tasks" id="tasksInput" rows="7"
+          placeholder="Write report&#10;Fix login bug — urgent&#10;Review PR&#10;Update docs — someday"
+          class="w-full p-3 bg-slate-900 border border-slate-700 rounded-lg text-sm text-slate-200
+                 placeholder-slate-600 focus:outline-none focus:border-blue-500 resize-none">{{ tasks }}</textarea>
+        <div class="flex gap-2 mt-1">
+          <p class="text-xs text-slate-600 flex-1">urgent/asap = 🔥 high &nbsp;|&nbsp; later/someday = 🧊 low</p>
+          {% if ai_enabled %}
+          <button type="button" onclick="aiPrioritize()"
+            class="text-xs text-blue-400 hover:text-blue-300 transition">✨ AI Prioritize</button>
+          {% endif %}
+        </div>
+      </div>
+
+      <div>
+        <label class="block text-xs text-slate-400 uppercase tracking-widest mb-1">Reflection</label>
+        <textarea name="reflection" rows="3"
+          placeholder="What did you actually get done today? Be honest."
+          class="w-full p-3 bg-slate-900 border border-slate-700 rounded-lg text-sm text-slate-200
+                 placeholder-slate-600 focus:outline-none focus:border-blue-500 resize-none"></textarea>
+      </div>
+
+      <button type="submit"
+        class="w-full bg-blue-600 hover:bg-blue-500 active:scale-95 transition-all
+               py-3 rounded-lg font-semibold text-white text-sm">
+        ⚡ Run System
+      </button>
+    </form>
+  </div>
+
+  <!-- ── Output column ── -->
+  <div class="space-y-5">
+
+    <!-- Score ring -->
+    {% if score is not none %}
+    <div class="glass rounded-2xl p-5 flex items-center gap-5">
+      <svg width="80" height="80" viewBox="0 0 100 100" class="flex-shrink-0">
+        <circle cx="50" cy="50" r="45" fill="none" stroke="#1e293b" stroke-width="10"/>
+        <circle cx="50" cy="50" r="45" fill="none"
+          stroke="{% if score >= 70 %}#22c55e{% elif score >= 40 %}#f59e0b{% else %}#ef4444{% endif %}"
+          stroke-width="10" stroke-linecap="round"
+          stroke-dasharray="283"
+          stroke-dashoffset="{{ (283 - (283 * score / 100))|int }}"
+          transform="rotate(-90 50 50)"/>
+        <text x="50" y="55" text-anchor="middle" fill="white" font-size="22" font-weight="bold">{{ score }}</text>
+      </svg>
+      <div class="flex-1">
+        <p class="text-sm text-slate-400">Productivity Score</p>
+        <p class="text-white font-semibold">
+          {% if score >= 70 %}Excellent 🚀{% elif score >= 50 %}On Track ⚡{% elif score >= 30 %}Needs Work ⚠️{% else %}Low Day 🧊{% endif %}
+        </p>
+        {% if feedback %}<p class="text-xs text-slate-400 mt-1">{{ feedback }}</p>{% endif %}
+      </div>
+    </div>
+    {% endif %}
+
+    <!-- AI Coach message -->
+    {% if coach_msg %}
+    <div class="glass rounded-2xl p-5 border border-blue-500/20">
+      <p class="text-xs text-blue-400 uppercase tracking-widest mb-2">✨ AI Coach</p>
+      <p class="text-sm text-slate-300 leading-relaxed">{{ coach_msg }}</p>
+    </div>
+    {% endif %}
+
+    <!-- Plan -->
+    {% if plan %}
+    <div class="glass rounded-2xl p-5">
+      <h2 class="text-base font-semibold text-white mb-3">📋 Today's Plan</h2>
+      <pre class="text-sm text-slate-300 leading-relaxed">{{ plan }}</pre>
+    </div>
+    {% endif %}
+
+    <!-- Chart -->
+    {% if chart_b64 %}
+    <div class="glass rounded-2xl p-5">
+      <h2 class="text-base font-semibold text-white mb-3">📈 Progress</h2>
+      <img src="data:image/png;base64,{{ chart_b64 }}" class="rounded-lg w-full" alt="Chart">
+    </div>
+    {% endif %}
+
+    {% if not plan and not chart_b64 %}
+    <div class="glass rounded-2xl p-8 flex items-center justify-center text-slate-600 text-sm">
+      Run the system to see your plan & AI coach here.
+    </div>
+    {% endif %}
+
+  </div>
+</div>
+
+<!-- ── AI Chat Widget ── -->
+{% if ai_enabled %}
+<div class="mt-8 glass rounded-2xl p-6">
+  <h2 class="text-lg font-semibold text-white mb-1">💬 AI Productivity Coach</h2>
+  <p class="text-xs text-slate-500 mb-4">Ask anything about productivity, focus, habits, or your day.</p>
+
+  <div id="chatBox"
+    class="bg-slate-900 rounded-xl p-4 h-52 overflow-y-auto mb-4 flex flex-col gap-3 text-sm">
+    <div class="text-slate-500 text-center text-xs mt-16">Start a conversation...</div>
+  </div>
+
+  <div class="flex gap-2">
+    <input id="chatInput" type="text" placeholder="e.g. How do I stop procrastinating?"
+      class="flex-1 p-3 bg-slate-900 border border-slate-700 rounded-lg text-sm text-white
+             placeholder-slate-600 focus:outline-none focus:border-blue-500"
+      onkeydown="if(event.key==='Enter') sendChat()">
+    <button onclick="sendChat()"
+      class="px-4 py-2 bg-blue-600 hover:bg-blue-500 rounded-lg text-sm font-semibold transition">
+      Send
+    </button>
+  </div>
+</div>
+{% else %}
+<div class="mt-8 glass rounded-2xl p-6 border border-dashed border-slate-700 text-center">
+  <p class="text-slate-400 text-sm mb-2">✨ AI Coach is not configured yet</p>
+  <p class="text-slate-600 text-xs">
+    Get a <strong class="text-slate-400">free</strong> Gemini API key at
+    <a href="https://aistudio.google.com/app/apikey" target="_blank"
+       class="text-blue-400 hover:text-blue-300">aistudio.google.com</a>
+    and add it as <code class="text-green-400">GEMINI_API_KEY</code> in your Render environment variables.
+  </p>
+</div>
+{% endif %}
+
+<script>
+  const chatHistory = [];
+
+  async function sendChat() {
+    const input = document.getElementById("chatInput");
+    const box   = document.getElementById("chatBox");
+    const msg   = input.value.trim();
+    if (!msg) return;
+
+    // clear placeholder
+    if (box.querySelector(".text-center")) box.innerHTML = "";
+
+    // show user bubble
+    box.innerHTML += `<div class="self-end bg-blue-600 text-white px-3 py-2 rounded-xl max-w-xs ml-auto">${escHtml(msg)}</div>`;
+    input.value = "";
+    box.scrollTop = box.scrollHeight;
+
+    chatHistory.push({ role: "user", text: msg });
+
+    // thinking indicator
+    const thinkId = "think-" + Date.now();
+    box.innerHTML += `<div id="${thinkId}" class="text-slate-500 text-xs pl-1">Thinking...</div>`;
+    box.scrollTop = box.scrollHeight;
+
+    try {
+      const res  = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message: msg, history: chatHistory })
+      });
+      const data = await res.json();
+      const reply = data.reply || data.error || "No response";
+
+      document.getElementById(thinkId)?.remove();
+      box.innerHTML += `<div class="self-start bg-slate-800 text-slate-200 px-3 py-2 rounded-xl max-w-xs">${escHtml(reply)}</div>`;
+      chatHistory.push({ role: "assistant", text: reply });
+    } catch {
+      document.getElementById(thinkId)?.remove();
+      box.innerHTML += `<div class="text-red-400 text-xs">Connection error</div>`;
+    }
+    box.scrollTop = box.scrollHeight;
+  }
+
+  async function aiPrioritize() {
+    const tasks = document.getElementById("tasksInput").value.trim();
+    if (!tasks) { alert("Enter some tasks first."); return; }
+    const btn = event.target;
+    btn.textContent = "Prioritizing...";
+    btn.disabled = true;
+    try {
+      const res  = await fetch("/api/prioritize", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ tasks })
+      });
+      const data = await res.json();
+      if (data.result) {
+        document.getElementById("tasksInput").value = data.result;
+      }
+    } catch {}
+    btn.textContent = "✨ AI Prioritize";
+    btn.disabled = false;
+  }
+
+  function escHtml(t) {
+    return t.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+  }
+</script>
+{% endblock %}
